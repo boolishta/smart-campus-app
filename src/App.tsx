@@ -72,8 +72,7 @@ export default function App() {
   // 3-screen mobile-first navigation (default: Briefing)
   const [activeTab, setActiveTab] = useState<ActiveTab>('briefing');
 
-  // Offline / AI error simulation & briefing state
-  const [simulateOfflineError, setSimulateOfflineError] = useState<boolean>(false);
+  // Briefing generation state
   const [isGeneratingBriefing, setIsGeneratingBriefing] = useState<boolean>(false);
 
   // Sheets & Modals
@@ -303,7 +302,7 @@ export default function App() {
       return;
     }
 
-    if (simulateOfflineError || !navigator.onLine) {
+    if (!navigator.onLine) {
       const fallback = buildFallbackBriefing('offline');
       const updated = upsertDailyBriefing(briefings, fallback);
       setBriefings(updated);
@@ -404,7 +403,6 @@ export default function App() {
       <Header
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        simulateOfflineError={simulateOfflineError}
         draftCount={draftEvents.length}
         onOpenSettings={() => setSettingsOpen(true)}
       />
@@ -415,7 +413,6 @@ export default function App() {
             confirmedEvents={confirmedEvents}
             todayBriefing={todayBriefing}
             isGenerating={isGeneratingBriefing}
-            simulateOfflineError={simulateOfflineError}
             onGenerateBriefing={handleGenerateBriefing}
             onNavigateToDocuments={() => setActiveTab('documents')}
             onNavigateToTimeline={() => setActiveTab('timeline')}
@@ -442,7 +439,6 @@ export default function App() {
             confirmedEvents={confirmedEvents}
             pendingDocument={pendingDocument}
             draftEvents={draftEvents}
-            simulateOfflineError={simulateOfflineError}
             onDraftsParsed={handleDraftsParsed}
             onEditDraft={(draft) => {
               setEditingEvent(draft);
@@ -467,15 +463,7 @@ export default function App() {
       {/* Sheets & Modals */}
       <SettingsSheet
         isOpen={settingsOpen}
-        simulateOfflineError={simulateOfflineError}
         onClose={() => setSettingsOpen(false)}
-        onToggleSimulateOfflineError={(next) => {
-          setSimulateOfflineError(next);
-          showToast(
-            next ? 'Simulated offline mode enabled.' : 'Simulated offline mode disabled.',
-            next ? 'warning' : 'info'
-          );
-        }}
         onRequestPurgeAll={() => setPurgeModalOpen(true)}
       />
 

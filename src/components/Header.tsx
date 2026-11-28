@@ -1,12 +1,11 @@
 import React from 'react';
-import { Settings, WifiOff } from 'lucide-react';
+import { Settings } from 'lucide-react';
 
 export type ActiveTab = 'briefing' | 'timeline' | 'documents';
 
 interface HeaderProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
-  simulateOfflineError: boolean;
   draftCount: number;
   onOpenSettings: () => void;
 }
@@ -20,7 +19,6 @@ const TABS: Array<{ id: ActiveTab; label: string }> = [
 export const Header: React.FC<HeaderProps> = ({
   activeTab,
   onSelectTab,
-  simulateOfflineError,
   draftCount,
   onOpenSettings,
 }) => {
@@ -77,17 +75,6 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Right utilities */}
         <div className="flex items-center gap-1.5 shrink-0">
-          {simulateOfflineError && (
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800 hover:bg-amber-200/80 transition-colors"
-              title="Simulated offline mode active"
-            >
-              <WifiOff className="w-3 h-3" aria-hidden="true" />
-              <span>Offline</span>
-            </button>
-          )}
           <button
             type="button"
             onClick={onOpenSettings}

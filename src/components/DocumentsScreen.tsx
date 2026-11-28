@@ -35,7 +35,6 @@ interface DocumentsScreenProps {
   confirmedEvents: AcademicEvent[];
   pendingDocument: SourceDocument | null;
   draftEvents: AcademicEvent[];
-  simulateOfflineError: boolean;
   onDraftsParsed: (doc: SourceDocument, drafts: AcademicEvent[]) => void;
   onEditDraft: (draft: AcademicEvent) => void;
   onRemoveDraft: (eventId: string) => void;
@@ -77,7 +76,6 @@ export const DocumentsScreen: React.FC<DocumentsScreenProps> = ({
   confirmedEvents,
   pendingDocument,
   draftEvents,
-  simulateOfflineError,
   onDraftsParsed,
   onEditDraft,
   onRemoveDraft,
@@ -209,7 +207,7 @@ export const DocumentsScreen: React.FC<DocumentsScreenProps> = ({
       const extracted = await extractPdfTextClientSide(file);
       const { sanitizedText, redactionCount } = scrubBasicPii(extracted.text);
 
-      if (simulateOfflineError || !navigator.onLine) {
+      if (!navigator.onLine) {
         setErrorBanner('AI service unavailable. Please check your connection or try again.');
         return;
       }

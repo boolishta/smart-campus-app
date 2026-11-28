@@ -23,7 +23,6 @@ interface BriefingScreenProps {
   confirmedEvents: AcademicEvent[];
   todayBriefing: DailyBriefing | null;
   isGenerating: boolean;
-  simulateOfflineError: boolean;
   onGenerateBriefing: () => void;
   onNavigateToDocuments: () => void;
   onNavigateToTimeline: () => void;
@@ -56,7 +55,6 @@ export const BriefingScreen: React.FC<BriefingScreenProps> = ({
   confirmedEvents,
   todayBriefing,
   isGenerating,
-  simulateOfflineError,
   onGenerateBriefing,
   onNavigateToDocuments,
   onNavigateToTimeline,
@@ -69,7 +67,7 @@ export const BriefingScreen: React.FC<BriefingScreenProps> = ({
 
   const fallbackMode: 'offline' | 'ai_error' | null = !hasConfirmedEvents
     ? null
-    : simulateOfflineError || (todayBriefing?.isOfflineFallback && todayBriefing.fallbackReason === 'offline')
+    : todayBriefing?.isOfflineFallback && todayBriefing.fallbackReason === 'offline'
     ? 'offline'
     : todayBriefing?.isOfflineFallback
     ? 'ai_error'

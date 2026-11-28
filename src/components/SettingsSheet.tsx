@@ -1,19 +1,15 @@
 import React from 'react';
-import { X, WifiOff, Trash2, ShieldCheck } from 'lucide-react';
+import { X, Trash2, ShieldCheck } from 'lucide-react';
 
 interface SettingsSheetProps {
   isOpen: boolean;
-  simulateOfflineError: boolean;
   onClose: () => void;
-  onToggleSimulateOfflineError: (next: boolean) => void;
   onRequestPurgeAll: () => void;
 }
 
 export const SettingsSheet: React.FC<SettingsSheetProps> = ({
   isOpen,
-  simulateOfflineError,
   onClose,
-  onToggleSimulateOfflineError,
   onRequestPurgeAll,
 }) => {
   if (!isOpen) return null;
@@ -48,40 +44,6 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
         </div>
 
         <div className="p-5 space-y-4">
-          {/* Demo offline toggle */}
-          <div className="flex items-center justify-between gap-4 py-1">
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-zinc-100 text-zinc-700 flex items-center justify-center shrink-0">
-                <WifiOff className="w-4 h-4" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-zinc-900">Simulate Offline / AI Error</p>
-                <p className="text-xs text-zinc-500 mt-0.5">
-                  Test graceful fallback using cached local priorities.
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked={simulateOfflineError}
-              aria-label="Simulate Offline / AI Error"
-              onClick={() => onToggleSimulateOfflineError(!simulateOfflineError)}
-              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 ${
-                simulateOfflineError ? 'bg-amber-500' : 'bg-zinc-200'
-              }`}
-            >
-              <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
-                  simulateOfflineError ? 'translate-x-6' : 'translate-x-1'
-                }`}
-              />
-            </button>
-          </div>
-
-          <div className="border-t border-zinc-100" />
-
           {/* GDPR Purge */}
           <div className="flex items-center justify-between gap-4 py-1">
             <div className="flex items-start gap-3 min-w-0">
