@@ -13,7 +13,6 @@ import {
   SourceDocument,
 } from './types';
 import {
-  createSampleDataset,
   loadAcademicEvents,
   loadDailyBriefings,
   loadSourceDocuments,
@@ -275,16 +274,6 @@ export default function App() {
     showToast('File and linked events removed.', 'info');
   };
 
-  const handleLoadSampleData = () => {
-    if (confirmedEvents.length > 0) return;
-    const sample = createSampleDataset(todayIso);
-    saveSourceDocuments(sample.documents);
-    saveAcademicEvents(sample.events);
-    setDocuments(sample.documents);
-    setConfirmedEvents(sample.events);
-    showToast('Sample schedule loaded.');
-  };
-
   // =========================================================
   // C) DAILY MORNING BRIEFING
   // =========================================================
@@ -430,7 +419,6 @@ export default function App() {
             onGenerateBriefing={handleGenerateBriefing}
             onNavigateToDocuments={() => setActiveTab('documents')}
             onNavigateToTimeline={() => setActiveTab('timeline')}
-            onLoadSampleData={handleLoadSampleData}
             onVerifySource={(evt) => setVerifyingEvent(evt)}
           />
         )}
@@ -439,7 +427,6 @@ export default function App() {
           <TimelineScreen
             confirmedEvents={confirmedEvents}
             onNavigateToDocuments={() => setActiveTab('documents')}
-            onLoadSampleData={handleLoadSampleData}
             onOpenAddEvent={() => {
               setEditingEvent(null);
               setEditingIsDraft(false);
