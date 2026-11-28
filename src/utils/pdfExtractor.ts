@@ -45,6 +45,7 @@ export async function extractPdfTextClientSide(file: File): Promise<PdfExtractio
       }
 
       const cleanedPage = rawPage
+        .replace(/[\uF000-\uF8FF]/g, '')
         .split('\n')
         .map((line) => line.replace(/[ \t]+/g, ' ').trim())
         .join('\n')

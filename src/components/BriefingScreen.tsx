@@ -27,7 +27,6 @@ interface BriefingScreenProps {
   onGenerateBriefing: () => void;
   onNavigateToDocuments: () => void;
   onNavigateToTimeline: () => void;
-  onLoadSampleData: () => void;
   onVerifySource: (event: AcademicEvent) => void;
 }
 
@@ -61,7 +60,6 @@ export const BriefingScreen: React.FC<BriefingScreenProps> = ({
   onGenerateBriefing,
   onNavigateToDocuments,
   onNavigateToTimeline,
-  onLoadSampleData,
   onVerifySource,
 }) => {
   const todayIso = getTodayIsoDate();
@@ -162,14 +160,6 @@ export const BriefingScreen: React.FC<BriefingScreenProps> = ({
             >
               <Upload className="w-4 h-4" aria-hidden="true" />
               <span>Upload Documents</span>
-            </button>
-            <button
-              type="button"
-              onClick={onLoadSampleData}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-zinc-700 bg-white hover:bg-zinc-50 border border-zinc-200 rounded-xl transition-colors"
-            >
-              <Sparkles className="w-4 h-4 text-zinc-500" aria-hidden="true" />
-              <span>Load Sample Schedule</span>
             </button>
           </div>
         </section>
