@@ -7,6 +7,7 @@ import {
   Upload,
   FileText,
   ChevronRight,
+  ChevronDown,
 } from 'lucide-react';
 import { AcademicEvent, AcademicEventType, EventPriority } from '../types';
 import {
@@ -71,9 +72,6 @@ function groupEventsByTimeframe(events: AcademicEvent[], todayIso: string): Even
   }
 
   const groups: EventGroup[] = [];
-  if (overdue.length > 0) {
-    groups.push({ key: 'overdue', label: 'Overdue', tone: 'overdue', events: overdue });
-  }
   if (today.length > 0) {
     groups.push({ key: 'today', label: 'Today', tone: 'today', events: today });
   }
@@ -85,6 +83,14 @@ function groupEventsByTimeframe(events: AcademicEvent[], todayIso: string): Even
   }
   if (upcoming.length > 0) {
     groups.push({ key: 'upcoming', label: 'Upcoming', tone: 'default', events: upcoming });
+  }
+  if (overdue.length > 0) {
+    groups.push({
+      key: 'overdue',
+      label: 'Past / Overdue',
+      tone: 'overdue',
+      events: [...overdue].reverse(),
+    });
   }
 
   return groups;
@@ -99,6 +105,7 @@ export const TimelineScreen: React.FC<TimelineScreenProps> = ({
   const [typeFilter, setTypeFilter] = useState<'ALL' | AcademicEventType>('ALL');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [pastExpanded, setPastExpanded] = useState(false);
 
   const todayIso = getTodayIsoDate();
 
@@ -236,20 +243,46 @@ export const TimelineScreen: React.FC<TimelineScreenProps> = ({
             </div>
           ) : (
             <div className="space-y-6">
-              {groups.map((group) => (
-                <section key={group.key} className="space-y-2">
-                  <h2
-                    className={`text-xs font-semibold uppercase tracking-wider px-1 ${
-                      group.tone === 'overdue'
-                        ? 'text-red-600'
-                        : group.tone === 'today'
-                        ? 'text-zinc-950'
-                        : 'text-zinc-400'
-                    }`}
-                  >
-                    {group.label}
-                  </h2>
+              {groups.map((group) => {
+                const isPastGroup = group.key === 'overdue';
+                const isExpanded =
+                  !isPastGroup || pastExpanded || searchQuery.trim().length > 0;
 
+                return (
+                <section key={group.key} className="space-y-2">
+                  {isPastGroup ? (
+                    <button
+                      type="button"
+                      onClick={() => setPastExpanded((prev) => !prev)}
+                      aria-expanded={isExpanded}
+                      className="w-full flex items-center justify-between px-3.5 py-2.5 bg-white rounded-xl border border-zinc-200/80 hover:bg-zinc-50 transition-colors"
+                    >
+                      <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                        <span>{group.label}</span>
+                        <span className="px-1.5 py-0.5 rounded-full bg-zinc-100 text-zinc-600 text-[11px] tabular-nums">
+                          {group.events.length}
+                        </span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-zinc-500">
+                        <span>{isExpanded ? 'Hide' : 'Show'}</span>
+                        {isExpanded ? (
+                          <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                        ) : (
+                          <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                        )}
+                      </span>
+                    </button>
+                  ) : (
+                    <h2
+                      className={`text-xs font-semibold uppercase tracking-wider px-1 ${
+                        group.tone === 'today' ? 'text-zinc-950' : 'text-zinc-400'
+                      }`}
+                    >
+                      {group.label}
+                    </h2>
+                  )}
+
+                  {isExpanded && (
                   <div className="bg-white rounded-2xl border border-zinc-200/80 divide-y divide-zinc-100 overflow-hidden">
                     {group.events.map((evt) => {
                       const showShortDate =
@@ -297,8 +330,10 @@ export const TimelineScreen: React.FC<TimelineScreenProps> = ({
                       );
                     })}
                   </div>
+                  )}
                 </section>
-              ))}
+                );
+              })}
             </div>
           )}
         </>
