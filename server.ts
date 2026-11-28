@@ -10,7 +10,7 @@ import {
   MORNING_BRIEFING_SYSTEM_INSTRUCTION,
   buildExtractPdfPrompt,
   buildMorningBriefingPrompt,
-} from './prompts';
+} from './prompts.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
