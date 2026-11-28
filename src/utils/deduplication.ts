@@ -84,7 +84,13 @@ function timeToMinutes(hhmm: string | null): number | null {
   return parts[0] * 60 + parts[1];
 }
 
+function isUntimedOrMidnight(e: AcademicEvent): boolean {
+  if (!e.startTime) return true;
+  return e.startTime.trim() === '00:00' && !e.endTime;
+}
+
 function timesOverlap(a: AcademicEvent, b: AcademicEvent): boolean {
+  if (isUntimedOrMidnight(a) || isUntimedOrMidnight(b)) return false;
   const aStart = timeToMinutes(a.startTime);
   const bStart = timeToMinutes(b.startTime);
   if (aStart === null || bStart === null) return false;
@@ -130,11 +136,13 @@ export function findDuplicateMatch(
     const overlap = timesOverlap(draft, existing);
     const sharedTokens = countSharedTokens(draft.title, existing.title);
     const oneMissingTime =
-      (draft.startTime === null && existing.startTime !== null) ||
-      (draft.startTime !== null && existing.startTime === null);
+      isUntimedOrMidnight(draft) !== isUntimedOrMidnight(existing);
     const complementarySource =
       Boolean(draft.sourceSnippet) !== Boolean(existing.sourceSnippet);
     const sameType = draft.eventType === existing.eventType;
+
+    // Different untimed events on the same day with zero shared title words are NOT duplicates
+    if (!overlap && sharedTokens === 0) continue;
 
     let score = 0;
     let reason = '';
@@ -150,11 +158,11 @@ export function findDuplicateMatch(
       score += 20;
       if (!reason) reason = 'Similar event on same date';
     }
-    if (oneMissingTime && (complementarySource || sameType)) {
+    if (sharedTokens >= 1 && oneMissingTime && (complementarySource || sameType)) {
       score += 30;
       if (!reason) reason = 'PDF & calendar match on same date';
     }
-    if (sameType) {
+    if (sameType && (overlap || sharedTokens >= 1)) {
       score += 10;
     }
 
