@@ -31,9 +31,15 @@ export const Header: React.FC<HeaderProps> = ({
         <button
           type="button"
           onClick={() => onSelectTab('briefing')}
-          className="text-base font-semibold tracking-tight text-zinc-950 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 rounded-md"
+          className="inline-flex items-center gap-2 text-base font-semibold tracking-tight text-zinc-950 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 rounded-md"
         >
-          SmartCampus
+          <img
+            src="/logo.svg"
+            alt=""
+            aria-hidden="true"
+            className="w-6 h-6 rounded-md shrink-0"
+          />
+          <span>SmartCampus</span>
         </button>
 
         {/* Desktop segmented navigation */}
