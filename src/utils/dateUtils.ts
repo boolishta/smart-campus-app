@@ -76,8 +76,34 @@ export function formatDisplayDate(isoDate: string): string {
   });
 }
 
+/**
+ * Returns local wall-clock time in 24-hour HH:MM format.
+ */
+export function getCurrentLocalTimeHHMM(): string {
+  const now = new Date();
+  const hours = String(now.getHours()).padStart(2, '0');
+  const minutes = String(now.getMinutes()).padStart(2, '0');
+  return `${hours}:${minutes}`;
+}
+
+/**
+ * Returns true if an event occurring today has already ended relative to currentTime (HH:MM).
+ * Untimed events and 00:00 Moodle deadlines are treated as still active for the day.
+ */
+export function isEventEndedToday(
+  evt: Pick<AcademicEvent, 'eventDate' | 'startTime' | 'endTime'>,
+  todayDate = getTodayIsoDate(),
+  currentTime = getCurrentLocalTimeHHMM()
+): boolean {
+  if (evt.eventDate !== todayDate) return false;
+  const cutoff = evt.endTime || evt.startTime;
+  if (!cutoff || cutoff === '00:00') return false;
+  return cutoff < currentTime;
+}
+
 export function formatTimeRange(startTime: string | null, endTime: string | null): string {
   if (startTime && endTime) return `${startTime} – ${endTime}`;
+  if (startTime === '00:00') return 'Deadline';
   if (startTime) return startTime;
   return 'All day';
 }
@@ -101,24 +127,30 @@ export function sortEventsChronologically(events: AcademicEvent[]): AcademicEven
 }
 
 /**
- * Selects confirmed events occurring today through today + 7 days (inclusive).
- * If none fall within that window, falls back to the next upcoming confirmed events.
+ * Selects active confirmed events occurring today through today + 14 days (inclusive),
+ * excluding same-day time slots that have already ended.
+ * If none fall within 14 days, falls back to the next upcoming confirmed events.
  */
 export function getEventsForBriefingWindow(
   confirmedEvents: AcademicEvent[],
-  todayDate = getTodayIsoDate()
+  todayDate = getTodayIsoDate(),
+  currentTime = getCurrentLocalTimeHHMM()
 ): AcademicEvent[] {
   const sorted = sortEventsChronologically(confirmedEvents);
-  const windowEnd = addDaysToIsoDate(todayDate, 7);
+  const windowEnd = addDaysToIsoDate(todayDate, 14);
+
+  const isActive = (evt: AcademicEvent) =>
+    evt.eventDate > todayDate ||
+    (evt.eventDate === todayDate && !isEventEndedToday(evt, todayDate, currentTime));
 
   const inWindow = sorted.filter(
-    (evt) => evt.eventDate >= todayDate && evt.eventDate <= windowEnd
+    (evt) => isActive(evt) && evt.eventDate <= windowEnd
   );
   if (inWindow.length > 0) {
     return inWindow;
   }
 
-  const upcoming = sorted.filter((evt) => evt.eventDate >= todayDate);
+  const upcoming = sorted.filter(isActive);
   if (upcoming.length > 0) {
     return upcoming.slice(0, 10);
   }

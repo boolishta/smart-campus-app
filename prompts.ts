@@ -11,6 +11,8 @@ export interface BriefingEventPromptInput {
   title: string;
   eventType: string;
   eventDate: string;
+  weekdayDate: string;
+  horizon: 'TODAY' | 'NEXT_7_DAYS' | 'NEXT_2_WEEKS' | 'LATER';
   startTime: string | null;
   endTime: string | null;
   priority: string;
@@ -18,6 +20,8 @@ export interface BriefingEventPromptInput {
 
 export interface MorningBriefingPromptInput {
   referenceDate: string;
+  todayWeekdayLabel: string;
+  currentTime: string;
   events: BriefingEventPromptInput[];
 }
 
@@ -121,22 +125,33 @@ export const EXTRACT_PDF_RESPONSE_SCHEMA = {
 // 2) DAILY MORNING BRIEFING (08:00 AM)
 // =========================================================
 
-export const MORNING_BRIEFING_SYSTEM_INSTRUCTION = `You write a crisp, practical Daily Morning Briefing for a university student at 08:00 AM.
+export const MORNING_BRIEFING_SYSTEM_INSTRUCTION = `You write a crisp, practical Daily Morning Briefing for a university student.
 Rules:
-1. Keep the total reading time strictly under 1 minute (around 80-120 words total).
-2. Return up to 3 top priorities ordered by urgency and academic impact (exams and imminent deadlines first).
-3. Each priority MUST include the exact eventTitle copied verbatim from the provided schedule so the student can immediately recognize the item, plus a short 1-sentence actionable study focus.
-4. Keep the tone calm, direct, and student-friendly. No fluff, no markdown headers, no technical jargon.`;
+1. Keep the entire briefing short and scannable (under 1 minute read, around 80-130 words total). Never write long paragraphs.
+2. NEVER calculate or guess weekdays yourself. ALWAYS copy the exact pre-computed "weekdayDate" provided for each event (e.g., "Sat, Dec 5").
+3. All provided events are already filtered to exclude ended time slots. Focus "priorities" (up to 3 items) on TODAY and the most urgent upcoming items, STRICTLY prioritizing events marked priority "HIGH" and imminent exams/defenses/deadlines.
+4. For each item in "priorities", include:
+   - eventTitle: exact verbatim title from the schedule
+   - dueLabel: short timing label using the exact weekdayDate (e.g., "Today, 14:00–16:00" or "Sat, Dec 5")
+   - reasonTag: 2-3 word reason why it is ranked here (e.g., "High Priority", "Today", "Upcoming Exam", "Project Defense")
+   - actionNote: one concise actionable step (under 18 words).
+5. Use "upcomingHeadsUp" (0 to 2 ultra-short items) ONLY for important milestones (EXAM, HIGH priority, project defense, or major ASSIGNMENT) occurring in the next 1-2 weeks (horizon NEXT_7_DAYS or NEXT_2_WEEKS) that are NOT already listed in "priorities", so the student can prepare early without cluttering today's plan. If there are none, return [].
+6. Keep the tone calm, direct, and student-friendly. No fluff, no markdown headers, no technical jargon.`;
 
 export function buildMorningBriefingPrompt({
   referenceDate,
+  todayWeekdayLabel,
+  currentTime,
   events,
 }: MorningBriefingPromptInput): string {
-  return `Today's date: ${referenceDate}
-Upcoming confirmed student schedule (anonymized):
+  return `Today is ${todayWeekdayLabel} (${referenceDate}), current local time: ${currentTime}.
+Active upcoming confirmed student schedule (next 1-2 weeks, anonymized, already filtered for past times):
 ${JSON.stringify(events, null, 2)}
 
-Synthesize a concise Daily Morning Briefing (under 1 minute read) highlighting the top 3 priorities.`;
+Synthesize a short Daily Morning Briefing:
+- overview: 1 concise sentence summarizing today's focus and any key milestone ahead.
+- priorities: up to 3 top priorities (strictly respect HIGH priority events and today's active items; always use the exact provided weekdayDate).
+- upcomingHeadsUp: 0 to 2 short heads-up items for important exams, defenses, or HIGH-priority milestones in the next 1-2 weeks not already in priorities.`;
 }
 
 export const MORNING_BRIEFING_RESPONSE_SCHEMA = {
@@ -144,7 +159,7 @@ export const MORNING_BRIEFING_RESPONSE_SCHEMA = {
   properties: {
     overview: {
       type: Type.STRING,
-      description: 'One brief opening sentence summarizing today and the upcoming week.',
+      description: 'One brief opening sentence summarizing today and any major milestone ahead.',
     },
     priorities: {
       type: Type.ARRAY,
@@ -157,16 +172,42 @@ export const MORNING_BRIEFING_RESPONSE_SCHEMA = {
           },
           dueLabel: {
             type: Type.STRING,
-            description: 'Short timing label like "Today at 14:00" or "Due Nov 24".',
+            description: 'Short timing label using the exact provided weekdayDate (e.g., "Today at 14:00" or "Sat, Dec 5").',
+          },
+          reasonTag: {
+            type: Type.STRING,
+            description: 'Short 2-3 word ranking reason (e.g., "High Priority", "Today", "Exam").',
           },
           actionNote: {
             type: Type.STRING,
-            description: 'One concise actionable study step (under 22 words).',
+            description: 'One concise actionable study step (under 18 words).',
           },
         },
-        required: ['eventTitle', 'dueLabel', 'actionNote'],
+        required: ['eventTitle', 'dueLabel', 'reasonTag', 'actionNote'],
+      },
+    },
+    upcomingHeadsUp: {
+      type: Type.ARRAY,
+      description: '0 to 2 brief heads-up items for important milestones in the next 1-2 weeks not already in priorities.',
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          eventTitle: {
+            type: Type.STRING,
+            description: 'Exact verbatim title of the upcoming milestone.',
+          },
+          dueLabel: {
+            type: Type.STRING,
+            description: 'Exact provided weekdayDate (e.g., "Thu, Dec 10").',
+          },
+          prepNote: {
+            type: Type.STRING,
+            description: 'Ultra-short prep reminder (under 12 words).',
+          },
+        },
+        required: ['eventTitle', 'dueLabel', 'prepNote'],
       },
     },
   },
-  required: ['overview', 'priorities'],
+  required: ['overview', 'priorities', 'upcomingHeadsUp'],
 };

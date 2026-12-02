@@ -81,8 +81,14 @@ export const BriefingScreen: React.FC<BriefingScreenProps> = ({
         .filter(Boolean)
     : [];
 
-  const overviewLines = parsedLines.filter((line) => !/^\d+\./.test(line));
+  const overviewLines = parsedLines.filter(
+    (line) => !/^\d+\./.test(line) && !line.startsWith('HEADS_UP:')
+  );
   const priorityLines = parsedLines.filter((line) => /^\d+\./.test(line));
+  const headsUpLines = parsedLines
+    .filter((line) => line.startsWith('HEADS_UP:'))
+    .map((line) => line.replace(/^HEADS_UP:\s*/, '').trim())
+    .filter(Boolean);
 
   return (
     <div className="space-y-6">
@@ -244,6 +250,40 @@ export const BriefingScreen: React.FC<BriefingScreenProps> = ({
               );
             })}
           </div>
+
+          {headsUpLines.length > 0 && (
+            <section className="bg-zinc-50 rounded-2xl border border-zinc-200/80 p-4 space-y-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                Looking Ahead (Next 2 Weeks)
+              </p>
+              <div className="space-y-2">
+                {headsUpLines.map((line, idx) => {
+                  const matchedPdfEvent = findMatchingPdfEvent(line, pdfSourcedEvents);
+                  return (
+                    <div
+                      key={idx}
+                      className="flex items-start justify-between gap-3 text-sm text-zinc-700 leading-relaxed"
+                    >
+                      <div className="flex items-start gap-2 min-w-0">
+                        <span className="text-zinc-400 font-bold mt-0.5 shrink-0">•</span>
+                        <p className="min-w-0">{line}</p>
+                      </div>
+                      {matchedPdfEvent && (
+                        <button
+                          type="button"
+                          onClick={() => onVerifySource(matchedPdfEvent)}
+                          className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-zinc-600 hover:text-zinc-950 bg-white hover:bg-zinc-100 border border-zinc-200/80 rounded-lg transition-colors shrink-0 whitespace-nowrap"
+                        >
+                          <FileText className="w-3 h-3" aria-hidden="true" />
+                          <span>Source</span>
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           <div className="pt-2">
             <button

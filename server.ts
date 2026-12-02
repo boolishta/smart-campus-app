@@ -208,9 +208,10 @@ async function startServer() {
 
   app.post('/api/morning-briefing', async (req, res) => {
     try {
-      const { events, todayDate } = req.body as {
+      const { events, todayDate, currentTime } = req.body as {
         events?: BriefingEventInput[];
         todayDate?: string;
+        currentTime?: string;
       };
 
       if (!Array.isArray(events) || events.length === 0) {
@@ -225,14 +226,108 @@ async function startServer() {
           ? todayDate
           : new Date().toISOString().slice(0, 10);
 
-      const safeEvents = events.slice(0, 40).map((evt) => ({
-        title: String(evt.title ?? '').slice(0, 180),
-        eventType: String(evt.eventType ?? 'OTHER'),
-        eventDate: String(evt.eventDate ?? referenceDate),
-        startTime: evt.startTime ?? null,
-        endTime: evt.endTime ?? null,
-        priority: String(evt.priority ?? 'MEDIUM'),
-      }));
+      const safeCurrentTime =
+        typeof currentTime === 'string' && TIME_RE.test(currentTime)
+          ? currentTime
+          : '08:00';
+
+      const formatWeekdayLabel = (iso: string): string => {
+        const [y, m, d] = iso.split('-').map(Number);
+        if (!y || !m || !d) return iso;
+        const dt = new Date(Date.UTC(y, m - 1, d));
+        return dt.toLocaleDateString('en-US', {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+          timeZone: 'UTC',
+        });
+      };
+
+      const diffDaysUtc = (isoA: string, isoB: string): number => {
+        const [ay, am, ad] = isoA.split('-').map(Number);
+        const [by, bm, bd] = isoB.split('-').map(Number);
+        if (!ay || !am || !ad || !by || !bm || !bd) return 0;
+        return Math.round((Date.UTC(ay, am - 1, ad) - Date.UTC(by, bm - 1, bd)) / 86400000);
+      };
+
+      const todayWeekdayLabel = formatWeekdayLabel(referenceDate);
+
+      const activeEvents = events
+        .slice(0, 40)
+        .map((evt) => {
+          const eventDate =
+            typeof evt.eventDate === 'string' && ISO_DATE_RE.test(evt.eventDate)
+              ? evt.eventDate
+              : referenceDate;
+          const startTime =
+            typeof evt.startTime === 'string' && TIME_RE.test(evt.startTime)
+              ? evt.startTime
+              : null;
+          const endTime =
+            typeof evt.endTime === 'string' && TIME_RE.test(evt.endTime)
+              ? evt.endTime
+              : null;
+          const rawPriority = String(evt.priority ?? 'MEDIUM').toUpperCase();
+          const priority = VALID_PRIORITIES.has(rawPriority) ? rawPriority : 'MEDIUM';
+          const daysAhead = diffDaysUtc(eventDate, referenceDate);
+          const horizon: 'TODAY' | 'NEXT_7_DAYS' | 'NEXT_2_WEEKS' | 'LATER' =
+            daysAhead <= 0
+              ? 'TODAY'
+              : daysAhead <= 7
+              ? 'NEXT_7_DAYS'
+              : daysAhead <= 14
+              ? 'NEXT_2_WEEKS'
+              : 'LATER';
+
+          return {
+            title: String(evt.title ?? '').slice(0, 180),
+            eventType: String(evt.eventType ?? 'OTHER'),
+            eventDate,
+            weekdayDate: formatWeekdayLabel(eventDate),
+            horizon,
+            startTime,
+            endTime,
+            priority,
+            daysAhead,
+          };
+        })
+        .filter((evt) => {
+          if (evt.daysAhead < 0) return false;
+          if (evt.daysAhead === 0) {
+            const cutoff = evt.endTime || evt.startTime;
+            if (cutoff && cutoff !== '00:00' && cutoff < safeCurrentTime) {
+              return false;
+            }
+          }
+          return true;
+        });
+
+      const candidateEvents = (activeEvents.length > 0 ? activeEvents : events.slice(0, 10).map((evt) => {
+        const eventDate =
+          typeof evt.eventDate === 'string' && ISO_DATE_RE.test(evt.eventDate)
+            ? evt.eventDate
+            : referenceDate;
+        return {
+          title: String(evt.title ?? '').slice(0, 180),
+          eventType: String(evt.eventType ?? 'OTHER'),
+          eventDate,
+          weekdayDate: formatWeekdayLabel(eventDate),
+          horizon: 'TODAY' as const,
+          startTime: evt.startTime ?? null,
+          endTime: evt.endTime ?? null,
+          priority: String(evt.priority ?? 'MEDIUM').toUpperCase(),
+          daysAhead: 0,
+        };
+      }))
+        .sort((a, b) => {
+          const score = (e: typeof a) =>
+            (e.priority === 'HIGH' ? 0 : 1) * 10 +
+            (e.daysAhead === 0 ? 0 : e.daysAhead <= 7 ? 1 : 2);
+          const sDiff = score(a) - score(b);
+          if (sDiff !== 0) return sDiff;
+          return a.daysAhead - b.daysAhead;
+        })
+        .map(({ daysAhead: _d, ...rest }) => rest);
 
       const ai = getGeminiClient();
 
@@ -240,7 +335,9 @@ async function startServer() {
         model: MODEL_NAME,
         contents: buildMorningBriefingPrompt({
           referenceDate,
-          events: safeEvents,
+          todayWeekdayLabel,
+          currentTime: safeCurrentTime,
+          events: candidateEvents,
         }),
         config: {
           temperature: 0.2,
@@ -253,7 +350,17 @@ async function startServer() {
       const rawText = (response.text ?? '{}').trim();
       let parsed: {
         overview?: string;
-        priorities?: Array<{ eventTitle?: string; dueLabel?: string; actionNote?: string }>;
+        priorities?: Array<{
+          eventTitle?: string;
+          dueLabel?: string;
+          reasonTag?: string;
+          actionNote?: string;
+        }>;
+        upcomingHeadsUp?: Array<{
+          eventTitle?: string;
+          dueLabel?: string;
+          prepNote?: string;
+        }>;
       };
       try {
         parsed = JSON.parse(rawText);
@@ -264,15 +371,35 @@ async function startServer() {
 
       const overview = typeof parsed.overview === 'string' ? parsed.overview.trim() : '';
       const priorities = Array.isArray(parsed.priorities) ? parsed.priorities.slice(0, 3) : [];
+      const priorityTitles = new Set(
+        priorities.map((p) => (p.eventTitle ?? '').trim().toLowerCase()).filter(Boolean)
+      );
+      const upcomingHeadsUp = Array.isArray(parsed.upcomingHeadsUp)
+        ? parsed.upcomingHeadsUp
+            .filter((u) => {
+              const t = (u.eventTitle ?? '').trim().toLowerCase();
+              return t.length > 0 && !priorityTitles.has(t);
+            })
+            .slice(0, 2)
+        : [];
 
       const bulletLines = priorities.map((p, idx) => {
         const title = (p.eventTitle ?? '').trim();
         const due = (p.dueLabel ?? '').trim();
+        const reason = (p.reasonTag ?? '').trim();
         const note = (p.actionNote ?? '').trim();
-        return `${idx + 1}. ${title}${due ? ` (${due})` : ''} — ${note}`;
+        const meta = [due, reason].filter(Boolean).join(' · ');
+        return `${idx + 1}. ${title}${meta ? ` (${meta})` : ''} — ${note}`;
       });
 
-      const summaryText = [overview, ...bulletLines].filter(Boolean).join('\n');
+      const headsUpLines = upcomingHeadsUp.map((u) => {
+        const title = (u.eventTitle ?? '').trim();
+        const due = (u.dueLabel ?? '').trim();
+        const note = (u.prepNote ?? '').trim();
+        return `HEADS_UP: ${title}${due ? ` (${due})` : ''} — ${note}`;
+      });
+
+      const summaryText = [overview, ...bulletLines, ...headsUpLines].filter(Boolean).join('\n');
 
       res.json({ summaryText });
     } catch (err) {

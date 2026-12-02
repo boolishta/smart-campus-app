@@ -29,6 +29,7 @@ import {
 import {
   formatTimeRange,
   getCountdownInfo,
+  getCurrentLocalTimeHHMM,
   getEventsForBriefingWindow,
   getTodayIsoDate,
 } from './utils/dateUtils';
@@ -312,7 +313,8 @@ export default function App() {
 
     setIsGeneratingBriefing(true);
     try {
-      const windowEvents = getEventsForBriefingWindow(confirmedEvents, todayIso);
+      const currentTime = getCurrentLocalTimeHHMM();
+      const windowEvents = getEventsForBriefingWindow(confirmedEvents, todayIso, currentTime);
       const anonymizedPayload = windowEvents.map((evt) => ({
         title: evt.title,
         eventType: evt.eventType,
@@ -328,6 +330,7 @@ export default function App() {
         body: JSON.stringify({
           events: anonymizedPayload,
           todayDate: todayIso,
+          currentTime,
         }),
       });
 

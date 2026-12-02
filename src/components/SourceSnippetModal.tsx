@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X, FileText, Pencil } from 'lucide-react';
 import { AcademicEvent } from '../types';
 import { formatDisplayDate, formatTimeRange } from '../utils/dateUtils';
@@ -16,6 +16,15 @@ export const SourceSnippetModal: React.FC<SourceSnippetModalProps> = ({
   onClose,
   onEditEvent,
 }) => {
+  useEffect(() => {
+    if (!event || !event.sourceSnippet) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [event, onClose]);
+
   if (!event || !event.sourceSnippet) return null;
 
   return (
